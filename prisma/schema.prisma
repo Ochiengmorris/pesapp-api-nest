@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REJECTED
+}
+
+model User {
+  id       String @id @default(uuid())
+  username String @unique
+  email    String @unique
+  password String
+  phone    String @unique
+  role     Role   @default(USER)
+  balance  Decimal @default(0) @db.Decimal(14, 2)
+
+  isVerified                 Boolean   @default(false)
+  verificationToken          String?
+  verificationTokenExpiresAt DateTime?
+  resetPasswordToken         String?
+  resetPasswordExpiresAt     DateTime?
+
+  pushToken            PushToken?
+  sentTransactions     Transaction[] @relation("TransactionSender")
+  receivedTransactions Transaction[] @relation("TransactionReceiver")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Transaction {
+  id              String            @id @default(uuid())
+  referenceId     String            @unique
+  amount          Decimal           @db.Decimal(14, 2)
+  transactionType String
+  status          TransactionStatus @default(PENDING)
+  description     String            @default("")
+  transactionDate DateTime          @default(now())
+
+  senderId   String?
+  receiverId String
+  sender     User?   @relation("TransactionSender", fields: [senderId], references: [id], onDelete: SetNull)
+  receiver   User    @relation("TransactionReceiver", fields: [receiverId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@map("transactions")
+}
+
+model PushToken {
+  id            String   @id @default(uuid())
+  expoPushToken String
+  lastUpdated   DateTime @default(now()) @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_push_tokens")
+}

@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: pesapp-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pesapp
+      POSTGRES_PASSWORD: pesapp_password
+      POSTGRES_DB: pesapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - pesapp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pesapp -d pesapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build: .
+    container_name: pesapp-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://pesapp:pesapp_password@db:5432/pesapp
+    ports:
+      - "8081:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pesapp_pgdata:
